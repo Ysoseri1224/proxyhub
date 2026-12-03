@@ -11,6 +11,10 @@ pub fn headless_report(uid: Option<String>) {
 }
 
 /// launchd 定时采样的无界面入口
+pub fn headless_tick() {
+    verify::headless_tick()
+}
+
 pub fn headless_sample() {
     verify::headless_sample();
 }

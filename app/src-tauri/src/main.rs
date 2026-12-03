@@ -6,6 +6,10 @@ fn main() {
         app_lib::headless_sample();
         return;
     }
+    if std::env::args().any(|a| a == "--verify-tick") {
+        app_lib::headless_tick();
+        return;
+    }
     let args: Vec<String> = std::env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--verify-report") {
         app_lib::headless_report(args.get(i + 1).cloned());

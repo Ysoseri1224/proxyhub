@@ -1138,12 +1138,15 @@ fn saved_profile() -> Option<String> {
 }
 
 /// 晚高峰采样:对 Clash Verge 里所有节点订阅各测一轮,便于横向对比。
-fn sample_once() -> Result<usize, String> {
+/// `slot` 为定时触发的时段;手动采样时为 None,按当前时间判断是否晚高峰。
+fn sample_once(slot: Option<(u32, u32)>) -> Result<usize, String> {
     let profiles = verify_profiles()?;
     let (_, local_isp) = local_info();
     let hour = local_hour();
-    let minute: u32 = sh("date", &["+%M"]).ok().and_then(|m| m.trim().parse().ok()).unwrap_or(0);
-    let peak = (20..22).contains(&hour) || (hour == 22 && minute == 0);
+    let peak = match slot {
+        Some((h, _)) => h >= 20,
+        None => (20..22).contains(&hour),
+    };
     let cutoff = now().saturating_sub(14 * 86400);
     let mut keep: Vec<String> = read_samples().into_iter().filter(|s| s.at >= cutoff).filter_map(|s| serde_json::to_string(&s).ok()).collect();
     let mut total = 0;
@@ -1194,22 +1197,64 @@ pub fn headless_report(uid: Option<String>) {
     }
 }
 
-/// launchd 无界面入口:`ProxyHub.app/Contents/MacOS/app --verify-sample`
+/// 命令行入口:`ProxyHub.app/Contents/MacOS/app --verify-sample`,立即采样一次。
 pub fn headless_sample() {
     crate::common::ensure_path();
-    match sample_once() {
+    match sample_once(None) {
         Ok(n) => println!("[{}] sampled {n} nodes", now()),
         Err(e) => eprintln!("[{}] sample failed: {e}", now()),
     }
 }
 
+/// launchd 入口:`--verify-tick`,每 5 分钟被唤起一次。
+/// launchd 的日历触发使用开机时的时区,系统改时区后会整体错位;
+/// 这里按进程读到的本地时间判断是否进入某个时段,每个时段每天只采一次。
+pub fn headless_tick() {
+    crate::common::ensure_path();
+    let Some((date, h, m)) = local_date_hm() else {
+        eprintln!("[{}] tick: 读取本地时间失败", now());
+        return;
+    };
+    let minutes = h * 60 + m;
+    let Some(slot) = SLOTS.iter().copied().find(|(sh_, sm)| {
+        let start = sh_ * 60 + sm;
+        minutes >= start && minutes < start + SLOT_WINDOW_MIN
+    }) else {
+        return;
+    };
+    let key = format!("{date} {:02}:{:02}", slot.0, slot.1);
+    let state = format!("{}/last-slot", data_dir());
+    if std::fs::read_to_string(&state).map(|s| s.trim() == key).unwrap_or(false) {
+        return;
+    }
+    if let Err(e) = write_file(&state, &key) {
+        eprintln!("[{}] tick: 写入时段记录失败:{e}", now());
+    }
+    match sample_once(Some(slot)) {
+        Ok(n) => println!("[{}] slot {key} sampled {n} nodes", now()),
+        Err(e) => eprintln!("[{}] slot {key} sample failed: {e}", now()),
+    }
+}
+
+fn local_date_hm() -> Option<(String, u32, u32)> {
+    let out = sh("date", &["+%Y-%m-%d %H %M"]).ok()?;
+    let mut it = out.split_whitespace();
+    let date = it.next()?.to_string();
+    let h = it.next()?.parse().ok()?;
+    let m = it.next()?.parse().ok()?;
+    Some((date, h, m))
+}
+
 #[tauri::command]
 pub async fn verify_sample_now() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(|| sample_once().map(|n| format!("已采样 {n} 个节点"))).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(|| sample_once(None).map(|n| format!("已采样 {n} 个节点"))).await.map_err(|e| e.to_string())?
 }
 
 const AGENT: &str = "com.proxyhub.verify";
 const SLOTS: [(u32, u32); 5] = [(15, 0), (20, 0), (20, 40), (21, 20), (22, 0)];
+/// 时段开始后多少分钟内仍可补采(睡眠唤醒、tick 间隔)。
+const SLOT_WINDOW_MIN: u32 = 20;
+const TICK_SECONDS: u32 = 300;
 
 fn agent_path() -> String {
     format!("{}/Library/LaunchAgents/{AGENT}.plist", home())
@@ -1250,13 +1295,9 @@ pub fn verify_schedule_set(enable: bool) -> Result<Schedule, String> {
         if !bin.starts_with("/Applications/") {
             return Err(format!("当前运行的不是 /Applications 里的 ProxyHub({bin})。请从 /Applications 启动后再开启,否则定时任务会指向编译目录。"));
         }
-        let slots: String = SLOTS
-            .iter()
-            .map(|(h, m)| format!("    <dict><key>Hour</key><integer>{h}</integer><key>Minute</key><integer>{m}</integer></dict>\n"))
-            .collect();
         let log = format!("{}/agent.log", data_dir());
         let plist = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n  <key>Label</key><string>{AGENT}</string>\n  <key>ProgramArguments</key><array><string>{bin}</string><string>--verify-sample</string></array>\n  <key>StartCalendarInterval</key><array>\n{slots}  </array>\n  <key>StandardOutPath</key><string>{log}</string>\n  <key>StandardErrorPath</key><string>{log}</string>\n</dict></plist>\n"
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n  <key>Label</key><string>{AGENT}</string>\n  <key>ProgramArguments</key><array><string>{bin}</string><string>--verify-tick</string></array>\n  <key>StartInterval</key><integer>{TICK_SECONDS}</integer>\n  <key>RunAtLoad</key><true/>\n  <key>StandardOutPath</key><string>{log}</string>\n  <key>StandardErrorPath</key><string>{log}</string>\n</dict></plist>\n"
         );
         write_file(&agent_path(), &plist)?;
         sh("launchctl", &["bootstrap", &target, &agent_path()]).map_err(|e| format!("launchctl 加载失败:{e}"))?;
