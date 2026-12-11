@@ -6,6 +6,10 @@ fn main() {
         app_lib::headless_sample();
         return;
     }
+    if std::env::args().any(|a| a == "--cf-assets") {
+        app_lib::headless_cf_assets();
+        return;
+    }
     if std::env::args().any(|a| a == "--verify-tick") {
         app_lib::headless_tick();
         return;

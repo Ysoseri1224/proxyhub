@@ -14,7 +14,7 @@ fn cf_token(account: &str) -> Result<String, String> {
     .map_err(|_| format!("未在凭据库找到 {account}(先在「凭据账号」存入)"))
 }
 
-fn cf_api(method: &str, path: &str, body: Option<&str>) -> Result<String, String> {
+pub(crate) fn cf_api(method: &str, path: &str, body: Option<&str>) -> Result<String, String> {
     cf_api_with("CLOUDFLARE_API_TOKEN", method, path, body)
 }
 

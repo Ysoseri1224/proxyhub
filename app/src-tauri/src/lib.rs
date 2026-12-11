@@ -1,4 +1,5 @@
 // ProxyHub —— 统一管理入口。后端命令按模块拆分。
+mod cf_assets;
 mod cloudflare;
 mod common;
 mod creds;
@@ -13,6 +14,11 @@ pub fn headless_report(uid: Option<String>) {
 /// launchd 定时采样的无界面入口
 pub fn headless_tick() {
     verify::headless_tick()
+}
+
+/// 命令行输出 Cloudflare 资产 JSON
+pub fn headless_cf_assets() {
+    cf_assets::headless_assets()
 }
 
 pub fn headless_sample() {
@@ -78,6 +84,13 @@ pub fn run() {
             cloudflare::cf_email_add,
             cloudflare::cf_email_delete,
             cloudflare::cf_open_console,
+            cf_assets::cf_assets,
+            cf_assets::cf_note_set,
+            cf_assets::cf_dns_save,
+            cf_assets::cf_dns_delete,
+            cf_assets::cf_route_save,
+            cf_assets::cf_route_delete,
+            cf_assets::cf_open_url,
             // 模块五 · 节点核验
             verify::verify_profiles,
             verify::verify_run,
