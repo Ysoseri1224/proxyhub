@@ -60,7 +60,7 @@ A vault and switcher for developer credentials and login state. Tokens and passw
 
 ### ☁️ Cloudflare
 
-A lightweight console for your own domains, covering everyday tasks, mainly email forwarding on the domain, without opening the web dashboard.
+A console for your domain and account assets: see which sites are live and which resources they are built from, and handle everyday DNS, routing and domain email tasks.
 
 - Live assets: DNS, Worker routes and custom domains, Workers, Pages, D1, R2, KV, Tunnels and Access, grouped by hostname to show what each site points to
 - Local notes per resource (purpose, repository, stack, status) in `~/.config/proxyhub/cf-notes.json`; new resources are flagged as unannotated
