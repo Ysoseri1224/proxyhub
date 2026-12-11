@@ -60,7 +60,7 @@ pub fn assets() -> Result<Value, String> {
         ("routes", format!("/zones/{z}/workers/routes")),
         ("domains", format!("/accounts/{a}/workers/domains")),
         ("workers", format!("/accounts/{a}/workers/scripts")),
-        ("pages", format!("/accounts/{a}/pages/projects?per_page=50")),
+        ("pages", format!("/accounts/{a}/pages/projects")),
         ("d1", format!("/accounts/{a}/d1/database?per_page=100")),
         ("r2", format!("/accounts/{a}/r2/buckets")),
         ("kv", format!("/accounts/{a}/storage/kv/namespaces?per_page=100")),

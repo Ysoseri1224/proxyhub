@@ -62,8 +62,11 @@ A vault and switcher for developer credentials and login state. Tokens and passw
 
 A lightweight console for your own domains, covering everyday tasks, mainly email forwarding on the domain, without opening the web dashboard.
 
-- Zone list and shortcuts to dashboard pages
+- Live assets: DNS, Worker routes and custom domains, Workers, Pages, D1, R2, KV, Tunnels and Access, grouped by hostname to show what each site points to
+- Local notes per resource (purpose, repository, stack, status) in `~/.config/proxyhub/cf-notes.json`; new resources are flagged as unannotated
+- Create, edit and delete DNS records and Worker routes with read-back checks; auto-managed records are read-only; every change logs the previous value to `~/.config/proxyhub/cf-changes.jsonl`
 - Management of Email Routing rules and destination addresses
+- Direct links to each resource in the Cloudflare dashboard
 
 ## Quick start
 

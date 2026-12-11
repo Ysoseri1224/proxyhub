@@ -129,3 +129,39 @@ export const verifySampleNow = () => invoke<string>("verify_sample_now");
 export const verifyScheduleGet = () => invoke<VSchedule>("verify_schedule_get");
 export const verifyScheduleSet = (enable: boolean) => invoke<VSchedule>("verify_schedule_set", { enable });
 export const verifyPeakStats = () => invoke<PeakStat[]>("verify_peak_stats");
+
+// 模块三.6 · Cloudflare 资产 / DNS / 路由
+export type CfNote = { title?: string; purpose?: string; repo?: string; stack?: string; status?: string };
+export const cfAssets = () => invoke<CfAssetsResp>("cf_assets");
+export const cfNoteSet = (key: string, note: CfNote) =>
+  invoke<Record<string, CfNote>>("cf_note_set", { key, note });
+export const cfDnsSave = (zoneId: string, id: string | null, record: Record<string, unknown>) =>
+  invoke<CfDnsRecord>("cf_dns_save", { zoneId, id, record });
+export const cfDnsDelete = (zoneId: string, id: string) => invoke<string>("cf_dns_delete", { zoneId, id });
+export const cfRouteSave = (zoneId: string, id: string | null, pattern: string, script: string) =>
+  invoke<CfRoute>("cf_route_save", { zoneId, id, pattern, script });
+export const cfRouteDelete = (zoneId: string, id: string) => invoke<string>("cf_route_delete", { zoneId, id });
+export const cfOpenUrl = (url: string) => invoke<void>("cf_open_url", { url });
+
+export type CfDnsRecord = {
+  id: string; type: string; name: string; content: string; proxied?: boolean; ttl?: number;
+  comment?: string | null; priority?: number; meta?: { read_only?: boolean };
+};
+export type CfRoute = { id: string; pattern: string; script?: string };
+export type CfAssetsResp = {
+  zone: { id: string; name: string; account: string };
+  dns: CfDnsRecord[];
+  routes: CfRoute[];
+  domains: { id: string; hostname: string; service: string }[];
+  workers: { id: string; modified_on?: string }[];
+  pages: { name: string; subdomain?: string; domains?: string[]; latest_deployment?: { created_on?: string } }[];
+  d1: { uuid: string; name: string; created_at?: string; file_size?: number }[];
+  r2: { name: string; creation_date?: string }[];
+  kv: { id: string; title: string }[];
+  tunnels: { id: string; name: string; status?: string }[];
+  access: { id: string; name: string; domain?: string; self_hosted_domains?: string[] }[];
+  email: { tag?: string; enabled?: boolean; matchers?: { value?: string }[]; actions?: { value?: string[] }[] }[];
+  errors: Record<string, string>;
+  notes: Record<string, CfNote>;
+  fetchedAt: number;
+};
